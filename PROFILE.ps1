@@ -90,3 +90,37 @@ Set-PSReadLineKeyHandler -Key Ctrl+f -ScriptBlock {
         [Microsoft.PowerShell.PSConsoleReadLine]::InvokePrompt()
     }
 }
+
+# === codediff.nvim wrappers ===
+
+# cdiff — ad-hoc two-target compare (files or directories)
+function cdiff {
+  [CmdletBinding()]
+  param(
+      [Parameter(Position=0)][string]$Left,
+      [Parameter(Position=1)][string]$Right,
+      [string]$Ext = 'txt'
+  )
+  if (-not $Left -and -not $Right) {
+      nvim -c "CodeDiffScratch $Ext"
+      return
+  }
+  if (-not $Left -or -not $Right) {
+      throw 'cdiff: provide two paths, or none (none = blank canvas).'
+  }
+  $sub = if ((Test-Path $Left -PathType Container) -and (Test-Path $Right -PathType Container)) { 'dir' } else { 'file' }
+  $L = $Left  -replace ' ', '\ '
+  $R = $Right -replace ' ', '\ '
+  nvim -c "CodeDiff $sub $L $R"
+}
+
+# gdiff — review git changes via codediff's explorer
+function gdiff {
+  [CmdletBinding()]
+  param([Parameter(ValueFromRemainingArguments)][string[]]$Refs)
+  $cmd = if ($Refs) { "CodeDiff $($Refs -join ' ')" } else { 'CodeDiff' }
+  nvim -c $cmd
+}
+
+function gconf { Push-Location $HOME; nvim .gitconfig; Pop-Location }
+function nvimconf { Push-Location "$HOME\AppData\Local\nvim"; nvim; Pop-Location }
