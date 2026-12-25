@@ -79,8 +79,11 @@ and says so; re-run it after installing Visual Studio.
 
 ## Termux
 
-1. Install git and clone this repo:
+1. Upgrade the preinstalled packages, then install git and clone this repo.
+   Termux doesn't support partial upgrades: a package installed onto an
+   un-upgraded system can need newer libraries than the ones present.
    ```
+   pkg upgrade -y
    pkg install git
    git clone https://github.com/YKPAIHELIb/dotfiles ~/dotfiles
    ```

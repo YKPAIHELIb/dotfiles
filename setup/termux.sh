@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Termux setup. Needs git to clone this repo first: `pkg install git`.
+# Termux setup. Needs git to clone this repo first:
+#   pkg upgrade -y && pkg install git
 # Safe to re-run.
 set -e
 
