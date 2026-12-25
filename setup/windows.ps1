@@ -86,6 +86,18 @@ if (-not [Environment]::GetEnvironmentVariable('EDITOR', 'User')) {
     Write-Host 'Set the user EDITOR variable to nvim'
 }
 
+# VsVim reads ~/vsvimrc; it sources the shared file. A ~/vsvimrc that does
+# not source it is kept as vsvimrc.bak.
+$vsvimrc = Join-Path $HOME 'vsvimrc'
+$vsvimShared = Join-Path $dotfiles 'vsvim\vsvimrc'
+$vsvimSource = "source $vsvimShared"
+$vsvimText = if (Test-Path $vsvimrc) { Get-Content $vsvimrc -Raw } else { '' }
+if ($vsvimText -notmatch [regex]::Escape($vsvimSource)) {
+    if (Test-Path $vsvimrc) { Move-Item -Force $vsvimrc "$vsvimrc.bak" }
+    Set-Content $vsvimrc @($vsvimSource, "nnoremap <leader>vs :edit $vsvimShared<CR>")
+    Write-Host "Pointed $vsvimrc at the dotfiles vsvimrc"
+}
+
 # PowerShell 7 profile: dot-sources the shared profile; machine-only lines
 # can stay around it
 $profileLine = ". '$(Join-Path $dotfiles 'powershell\profile.ps1')'"

@@ -1,0 +1,192 @@
+" Sourced from ~/vsvimrc (see setup/windows.ps1), which also maps <leader>vs
+" to edit this file.
+
+" ----------------------
+" ---General settings---
+" ----------------------
+
+set incsearch
+set hlsearch
+set ignorecase
+set cursorline
+set backspace=indent,eol,start
+set vsvim_useeditorindent
+set vsvim_useeditordefaults
+set vsvimcaret=40
+set whichwrap=b,s,<,>,h,l   " wrap backspace and cursors correctly
+set scrolloff=5
+map <MiddleMouse> <Nop>
+imap <MiddleMouse> <Nop>
+ 
+"set clipboard=unnamed
+set relativenumber
+set number
+
+let mapleader=" "
+
+" --------------------
+" ---General remaps---
+" --------------------
+
+nnoremap <Esc> :noh<CR>
+
+" Search and replace
+nnoremap <leader>/ :let @x=@"<CR>"zyiw:let @"=@x<CR>/<C-R>z<CR>
+vnoremap <leader>/ <ESC>:let @x=@"<CR>gv"zy:let @"=@x<CR>/<C-R>z<CR>
+nnoremap <leader>? :let @x=@"<CR>"zyiw:let @"=@x<CR>:.,$s/<C-R>z//gc<LEFT><LEFT><LEFT>
+vnoremap <leader>? <ESC>:let @x=@"<CR>gv"zy:let @"=@x<CR>:.,$s/<C-R>z//gc<LEFT><LEFT><LEFT>
+
+" Move lines
+nnoremap <A-j> :m.+1<CR>V==<Esc>^
+nnoremap <A-k> :m.-2<CR>V==<Esc>^
+inoremap <A-j> <Esc>:m.+1<CR>V==<Esc>^
+inoremap <A-k> <Esc>:m.-2<CR>V==<Esc>^
+" This works best in VS for visual mode
+vnoremap <A-j> :vsc Edit.MoveSelectedLinesDown<CR>
+vnoremap <A-k> :vsc Edit.MoveSelectedLinesUp<CR>
+
+" center of screen remaps
+nnoremap n nzz
+nnoremap N Nzz
+nnoremap <C-d> <C-d>zz
+nnoremap <C-u> <C-u>zz
+
+" Keep using C-v for paste
+nnoremap <C-q> <C-v>
+
+" Paste from OS clipboard
+nnoremap <Leader>p "+p
+nnoremap <Leader>P "+P
+vnoremap <Leader>p "+p
+vnoremap <Leader>P "+P
+
+" add empty lines with no insert mode
+nmap <S-enter> O<Esc>
+nmap <enter> o<Esc>
+
+" delete char without yank
+noremap x "_x
+noremap X "_X
+
+" paste correctly at the end of line
+vnoremap p p:let @"=@0<CR>
+
+" Delete line and start inserting without yank
+nnoremap S "_S
+
+" H/L is more natural than 0/$
+map H ^
+map L g_
+
+"copy line without CR
+noremap Y ^y$
+
+" Duplicate selection and put cursor on start of pasted lines
+vnoremap <Leader>y :t.<CR>
+nnoremap <Leader>y :t.<CR>
+
+" Delete trailing spaces
+nnoremap <Leader>dw :%s/\s\+$//<CR>:nohl<CR>
+vnoremap <Leader>dw :s/\s\+$//<CR>:nohl<CR>
+
+" reselect visual block after indent
+vnoremap < <gv
+vnoremap > >gv
+
+" ------------------------------
+" ---Visual Studio's specific---
+" ------------------------------
+
+nnoremap <leader>o :vsc File.OpenFile<CR>
+noremap <leader>sa :vsc Edit.GoToAll<CR>
+noremap <leader>sf :vsc Edit.GoToFile<CR>
+noremap <leader>st :vsc Edit.GoToType<CR>
+noremap <leader>sm :vsc Edit.GoToMember<CR>
+noremap <leader>r :vsc Refactor.Rename<CR>
+vnoremap <leader>r :vsc Refactor.Rename<CR>
+
+" Start/stop debugging and running
+" --------------------------------
+nmap <Leader>t :vsc TestExplorer.ShowTestExplorer<CR> :vsc TestExplorer.RunAllTestsInContext<CR>
+nmap <Leader>tv :vsc TestExplorer.ShowTestExplorer<CR> :vsc TestExplorer.RunAllTestsInView<CR>
+nmap <Leader>ta :vsc TestExplorer.ShowTestExplorer<CR> :vsc TestExplorer.RunAllTests<CR>
+nmap <Leader>d :vsc TestExplorer.ShowTestExplorer<CR> :vsc TestExplorer.DebugAllTestsInContext<CR>
+nmap <Leader>dl :vsc TestExplorer.ShowTestExplorer<CR> :vsc TestExplorer.DebugLastRun<CR>
+nmap <Leader>f :vsc TestExplorer.ShowTestExplorer<CR> :vsc TestExplorer.RunFailedTests<CR>
+nmap <Leader>B :vsc Build.RebuildSelection<CR>
+nmap <C-B> :vsc Build.BuildSelection<CR>
+nnoremap <leader>BS :vsc Build.BuildSolution<CR>
+
+" Show windows
+" ------------
+map <Leader>wa :vsc Debug.Autos<CR>
+map <Leader>wm :vsc View.BookmarkWindow<CR>
+map <Leader>wc :vsc Debug.CallStack<CR>
+map <Leader>wd :vsc Team.Git.CompareWithUnmodified<CR>
+map <Leader>we :vsc Debug.ExceptionSettings<CR>
+map <Leader>wf :vsc View.FullScreen<CR>
+map <Leader>WF :vsc View.FullScreen<CR>
+map <Leader>wg :vsc Team.Git.GoToGitChanges<CR>
+map <Leader>wp :vsc Team.Git.CompareWithPrevious<CR>
+map <Leader>wh :vsc Team.Git.ViewHistory<CR>
+map <Leader>wi :vsc Debug.Immediate<CR>
+map <Leader>wk :vsc Tools.CustomizeKeyboard<CR>
+map <Leader>wl :vsc Debug.Locals<CR>
+map <Leader>wo :vsc View.Output<CR>
+map <Leader>wb :vsc Team.Git.Annotate<CR>
+map <Leader>wr :vsc View.FindSymbolResults<CR>
+map <Leader>ws :vsc View.SolutionExplorer<CR>
+map <Leader>we :vsc View.ErrorList<CR>
+map <Leader>wt :vsc TestExplorer.ShowTestExplorer<CR>
+map <Leader>wv :vsc VsVim.Options<CR>
+map <Leader>ww :vsc Window.Windows<CR>
+
+" Navigation
+" ----------
+nmap gb :vsc View.NavigateBackward<CR>
+nmap gf :vsc View.NavigateForward<CR>
+vmap gb :vsc View.NavigateBackward<CR>
+vmap gf :vsc View.NavigateForward<CR>
+
+map gk :vsc Edit.PreviousMethod<CR>zt
+map gj :vsc Edit.NextMethod<CR>zt
+map gh :vsc Edit.PreviousHighlightedReference<CR>
+map gl :vsc Edit.NextHighlightedReference<CR>
+
+" gd goes to definition by default
+map gr :vsc Edit.FindAllReferences<CR>
+map gi :vsc Edit.GoToImplementation<CR>
+map gp :vsc Edit.GoToBase<CR>
+
+map <Leader><Leader> :vsc Diff.NextDifference<CR>
+map <Leader>. :vsc Diff.PreviousDifference<CR>
+map <C-l> :vsc Diff.SwitchBetweenLeftAndRight<CR>
+
+map gm :vsc Edit.NextBookmarkInDocument<CR>
+map gM :vsc Edit.PreviousBookmarkInDocument<CR>
+
+map ge :vsc Edit.NextErrorInView<CR>
+map gE :vsc Edit.PreviousErrorInView<CR>
+
+" Various GUI features
+" --------------------
+map <Leader>m :vsc Edit.ToggleBookmark<CR>
+map <Leader>b :vsc Debug.ToggleBreakpoint<CR>
+
+" Keep tab
+map <Leader>k :vsc Window.PinTab<CR>
+
+" Open tab
+map <Leader>ot :vsc Window.KeepTabOpen<CR>
+
+map <Leader>i :vsc Edit.QuickInfo<CR>
+
+" Comment/uncomment
+noremap + :vsc Edit.CommentSelection<CR>
+noremap - :vsc Edit.UncommentSelection<CR>
+
+nnoremap == :vsc Edit.FormatDocument <CR>
+vnoremap == :vsc Edit.FormatSelection <CR>
+
+vnoremap <c-w> :vsc Edit.SurroundWith<CR>
+vnoremap <Leader>w :vsc Edit.SurroundWith<CR>

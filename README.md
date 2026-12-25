@@ -10,14 +10,15 @@ setups clone it.
 | `ripgrep/` | `rg` defaults | both |
 | `powershell/` | profile: posh-git, fzf keys, codediff wrappers | Windows |
 | `bash/` | bashrc and inputrc with the same keys and wrappers | Termux |
+| `vsvim/` | VsVim settings for Visual Studio | Windows |
 | `bin/` | `git branch-prune` and other commands, put on PATH by setup | both |
 | `termux/` | JetBrainsMono Nerd Font for the Termux terminal | Termux |
 | `setup/` | one setup script per platform | |
 
 The configs are linked, not copied, so edits on the machine land in this repo:
 the PowerShell profile dot-sources `powershell/profile.ps1`, `~/.gitconfig`
-includes `git/gitconfig`, and on Termux `~/.bashrc` and `~/.inputrc` are
-symlinks.
+includes `git/gitconfig`, `~/vsvimrc` sources `vsvim/vsvimrc`, and on Termux
+`~/.bashrc` and `~/.inputrc` are symlinks.
 
 ## Git identity
 
