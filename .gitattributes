@@ -1,0 +1,5 @@
+*.ttf binary
+*.sh text eol=lf
+bash/* text eol=lf
+bin/* text eol=lf
+ripgrep/* text eol=lf

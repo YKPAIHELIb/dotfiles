@@ -1,0 +1,28 @@
+# Shared git settings, included from ~/.gitconfig (see setup/).
+# Relative include paths resolve against this file's directory.
+[push]
+	default = current
+	autoSetupRemote = true
+[core]
+	pager = delta
+[interactive]
+	diffFilter = delta --color-only
+[delta]
+	navigate = true
+	side-by-side = true
+	file-style = bold "#1E1E1E" "#FF9E3B"
+	file-decoration-style = "#5C6370" ul
+	hunk-header-decoration-style = "#5C6370" box
+	hunk-header-line-number-style = "#ABB2BF"
+	line-numbers-left-style = "#5C6370"
+	line-numbers-right-style = "#5C6370"
+[merge]
+	conflictStyle = zdiff3
+[include]
+	path = aliases
+# Personal identity and per-repo GitHub sign-in for clones of my GitHub
+# repos. It overrides [user] only when this file is included after it.
+[includeIf "hasconfig:remote.*.url:https://github.com/YKPAIHELIb/**"]
+	path = personal.gitconfig
+[includeIf "hasconfig:remote.*.url:git@github.com:YKPAIHELIb/**"]
+	path = personal.gitconfig

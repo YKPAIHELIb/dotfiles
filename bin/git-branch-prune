@@ -1,0 +1,196 @@
+#!/usr/bin/env bash
+# git branch-prune — delete local branches whose server branch is gone.
+#
+# Fetches with --prune, sorts the branches with a gone upstream by how sure
+# it is that their work landed, and opens the list in the git editor. Every
+# branch line left uncommented on save is deleted with `git branch -D`; an
+# empty list deletes nothing. Branches checked out in any worktree are left
+# out.
+#
+# PR state comes from `gh` for github.com remotes, when it is installed and
+# signed in. Other branches fall through to the commit and content checks.
+set -u -o pipefail
+
+git rev-parse --git-dir >/dev/null || exit 1
+
+# Status on one terminal line, overwritten by the next one; nothing when
+# stderr is not a terminal.
+status() { [ -t 2 ] && printf '\r\033[K%s' "$1" >&2; return 0; }
+status_done() { [ -t 2 ] && printf '\r\033[K' >&2; return 0; }
+
+status "Fetching all remotes..."
+if ! git fetch --all --prune --quiet; then
+  status_done
+  echo "warning: fetch failed; using the last fetched state" >&2
+fi
+
+# --- branches checked out in a worktree ---
+declare -A in_worktree=()
+while read -r key ref; do
+  [ "$key" = branch ] && in_worktree[${ref#refs/heads/}]=1
+done < <(git worktree list --porcelain)
+
+# --- default branch of a remote, e.g. origin/main ---
+declare -A default_of=()
+default_ref() {
+  local remote=$1 ref
+  if [ -z "${default_of[$remote]+x}" ]; then
+    ref=$(git symbolic-ref --quiet --short "refs/remotes/$remote/HEAD" 2>/dev/null)
+    if [ -z "$ref" ]; then
+      for b in main master; do
+        if git rev-parse --verify --quiet "refs/remotes/$remote/$b" >/dev/null; then
+          ref="$remote/$b"
+          break
+        fi
+      done
+    fi
+    default_of[$remote]=$ref
+  fi
+  printf '%s' "${default_of[$remote]}"
+}
+
+# --- PR lookup: prints "number<TAB>state<TAB>head sha<TAB>date" ---
+# state is merged, closed or open; prints nothing for non-GitHub remotes,
+# when gh can't be used, or when the branch has no PR.
+status "Checking the gh sign-in..."
+gh_ok=
+command -v gh >/dev/null && gh auth status --hostname github.com >/dev/null 2>&1 && gh_ok=1
+
+pr_lookup() {
+  local url=$1 branch=$2 repo
+  [ -n "$gh_ok" ] || return
+  case $url in
+    https://github.com/*|git@github.com:*|ssh://git@github.com/*) ;;
+    *) return ;;
+  esac
+  repo=$(printf '%s' "$url" | sed -E 's#^(https://|ssh://git@|git@)github\.com[:/]##; s#\.git$##')
+  gh pr list --repo "$repo" --head "$branch" --state all --limit 1 \
+    --json number,state,headRefOid,mergedAt,closedAt \
+    --jq '.[0] | select(.) | [.number, (.state | ascii_downcase), .headRefOid, ((.mergedAt // .closedAt // "")[:10])] | @tsv' 2>/dev/null
+}
+
+# True when the branch's combined change is already on the default branch:
+# a commit with the branch's tree on top of the merge base has an equivalent
+# patch upstream (git cherry marks it with "-").
+changes_landed() {
+  local tip=$1 base=$2 mb tmp
+  mb=$(git merge-base "$base" "$tip") || return 1
+  tmp=$(git commit-tree "$tip^{tree}" -p "$mb" -m branch-prune) || return 1
+  [ "$(git cherry "$base" "$tmp")" = "- $tmp" ]
+}
+
+# --- classify ---
+s1=() s2=() s3=() s4=() s5=() s6=()
+declare -A candidate=()
+
+# branch<TAB>remote<TAB>upstream<TAB>tip for every branch with a gone
+# upstream that is not checked out in a worktree
+gone=()
+while IFS=$'\t' read -r branch track rest; do
+  [ "$track" = "[gone]" ] || continue
+  [ -n "${in_worktree[$branch]+x}" ] && continue
+  gone+=("$branch	$rest")
+done < <(git for-each-ref --format='%(refname:short)%09%(upstream:track)%09%(upstream:remotename)%09%(upstream)%09%(objectname)' refs/heads)
+
+i=0
+for entry in "${gone[@]}"; do
+  IFS=$'\t' read -r branch remote upstream tip <<<"$entry"
+  i=$((i + 1))
+  status "Checking branch $i/${#gone[@]}: $branch"
+  candidate[$branch]=1
+  short=${tip:0:7}
+  base=$(default_ref "$remote")
+
+  if [ -n "$base" ] && git merge-base --is-ancestor "$tip" "$base"; then
+    s1+=("$branch	# tip $short is on $base")
+    continue
+  fi
+
+  url=$(git remote get-url "$remote" 2>/dev/null)
+  pr=
+  [ -n "$url" ] && pr=$(pr_lookup "$url" "${upstream#refs/remotes/$remote/}")
+  if [ -n "$pr" ]; then
+    IFS=$'\t' read -r num state head date <<<"$pr"
+    label="PR #$num"
+    if [ "$state" = merged ]; then
+      if [ "$tip" = "$head" ] ||
+        { git cat-file -e "$head^{commit}" 2>/dev/null && git merge-base --is-ancestor "$tip" "$head"; }; then
+        s2+=("$branch	# $label merged $date")
+      elif git cat-file -e "$head^{commit}" 2>/dev/null && git merge-base --is-ancestor "$head" "$tip"; then
+        s4+=("$branch	# $label merged $date; $(git rev-list --count "$head..$tip") local commits after it")
+      else
+        s4+=("$branch	# $label merged $date; local tip $short differs from the PR head")
+      fi
+      continue
+    fi
+  fi
+
+  if [ -n "$base" ] && changes_landed "$tip" "$base"; then
+    s3+=("$branch	# changes already on $base")
+    continue
+  fi
+
+  if [ -n "$pr" ] && [ "$state" = closed ]; then
+    s5+=("$branch	# $label closed without merging $date")
+    continue
+  fi
+
+  if [ -n "$base" ]; then
+    s6+=("$branch	# $(git rev-list --count "$base..$tip") commits not on $base")
+  else
+    s6+=("$branch	# no default branch found for $remote")
+  fi
+done
+status_done
+
+if [ ${#candidate[@]} -eq 0 ]; then
+  echo "No branches with a deleted server branch."
+  exit 0
+fi
+
+# --- todo file ---
+todo="$(git rev-parse --git-dir)/BRANCH_PRUNE"
+section() {
+  local title=$1 comment=$2
+  shift 2
+  [ $# -gt 0 ] || return 0
+  printf '\n# == %s ==\n' "$title"
+  for line in "$@"; do
+    if [ -n "$comment" ]; then printf '# %s\n' "$line"; else printf '%s\n' "$line"; fi
+  done
+}
+{
+  echo "# Branches whose server branch is gone. Every uncommented branch line is"
+  echo "# deleted with 'git branch -D' when you save and close; text after the"
+  echo "# branch name is ignored. Uncomment a line to delete it, delete a line to"
+  echo "# keep the branch. An empty list deletes nothing."
+  section "Commits on the default branch" "" "${s1[@]}"
+  section "PR merged, local tip is in the PR" "" "${s2[@]}"
+  section "Changes already on the default branch" "" "${s3[@]}"
+  section "PR merged, but local work after it" 1 "${s4[@]}"
+  section "PR closed without merging" 1 "${s5[@]}"
+  section "Not proven merged" 1 "${s6[@]}"
+} >"$todo"
+
+editor=$(git var GIT_EDITOR) || exit 1
+sh -c "$editor \"\$@\"" "$editor" "$todo" || { echo "Editor failed; nothing deleted." >&2; exit 1; }
+
+# --- act ---
+to_delete=()
+while IFS= read -r line; do
+  line=${line%%#*}
+  read -r name _ <<<"$line"
+  [ -n "$name" ] || continue
+  if [ -z "${candidate[$name]+x}" ]; then
+    echo "skipping '$name': not in the list" >&2
+    continue
+  fi
+  to_delete+=("$name")
+done <"$todo"
+rm -f "$todo"
+
+if [ ${#to_delete[@]} -eq 0 ]; then
+  echo "Nothing deleted."
+  exit 0
+fi
+git branch -D "${to_delete[@]}"

@@ -1,0 +1,124 @@
+# ~/.bashrc is a symlink to this file (see setup/termux.sh).
+__dotfiles=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
+
+export EDITOR=nvim
+export PATH="$__dotfiles/bin:$PATH"
+
+# --- prompt: posh-git-sh ---
+source ~/.git-prompt.sh
+PROMPT_COMMAND='__posh_git_ps1 "\w " "\\\$ ";'$PROMPT_COMMAND
+
+# --- completion ---
+source ~/.git-completion.bash
+
+# --- ripgrep config (dotfiles/ripgrep/config) ---
+export RIPGREP_CONFIG_PATH="$__dotfiles/ripgrep/config"
+
+# --- fzf: CTRL-T file picker, ALT-C cd, **<Tab> completion ---
+eval "$(fzf --bash)"
+
+# A macro bound to "<widget key>\C-m" runs a bind -x widget, which fills
+# READLINE_LINE, and then executes that line like a typed command.
+# Ctrl-X Ctrl-H/R/F are the widget keys behind Ctrl-Y/R/F below.
+
+# Ctrl-Y: pick a command from history with fzf and run it
+bind -m emacs-standard -x '"\C-x\C-h": __fzf_history__'
+bind -m emacs-standard '"\C-y": "\C-x\C-h\C-m"'
+
+# Puts `nvim +<line> <file>` on the command line for an rg match line
+# (file:line:...), or empties the line when nothing was picked.
+__nvim_at_match() {
+  local sel=$1 file line
+  if [ -z "$sel" ]; then
+    READLINE_LINE=
+    return
+  fi
+  file=${sel%%:*}
+  line=${sel#*:}
+  line=${line%%:*}
+  printf -v READLINE_LINE 'nvim +%s %q' "$line" "$file"
+  READLINE_POINT=${#READLINE_LINE}
+}
+
+# Ctrl-R: live grep with ripgrep regex
+__live_grep() {
+  local rg='rg --column --line-number --no-heading --color=always --smart-case'
+  fzf --ansi \
+      --disabled \
+      --query='' \
+      --prompt='live-grep> ' \
+      --header='type to search (regex, ripgrep)' \
+      --bind="change:reload:$rg {q} . || true" \
+      --delimiter=':' \
+      --preview='bat --color=always --style=numbers --highlight-line {2} {1}' \
+      --preview-window='up,60%,border-bottom,+{2}+3/3'
+}
+__live_grep_widget() { __nvim_at_match "$(__live_grep)"; }
+bind -m emacs-standard -x '"\C-x\C-r": __live_grep_widget'
+bind -m emacs-standard '"\C-r": "\C-x\C-r\C-m"'
+
+# Ctrl-F: fuzzy over all file contents
+__fuzzy_content() {
+  local count answer tty
+  count=$(rg --files . | wc -l)
+  if [ "$count" -gt 5000 ]; then
+    tty=$(stty -g)
+    stty sane
+    read -rp "About to fuzzy-load $count files. Continue? (y/N) " answer
+    stty "$tty"
+    [[ $answer == [yY]* ]] || return
+  fi
+  rg --line-number --no-heading --color=always --with-filename '' . |
+    fzf --ansi \
+        --prompt='fuzzy-content> ' \
+        --delimiter=':' \
+        --preview='bat --color=always --style=numbers --highlight-line {2} {1}' \
+        --preview-window='up,60%,border-bottom,+{2}+3/3'
+}
+__fuzzy_content_widget() { __nvim_at_match "$(__fuzzy_content)"; }
+bind -m emacs-standard -x '"\C-x\C-f": __fuzzy_content_widget'
+bind -m emacs-standard '"\C-f": "\C-x\C-f\C-m"'
+
+# === diff wrappers (git + delta) ===
+# codediff.nvim isn't loaded on Termux (see config_nvim's
+# lua/config/termux.lua); these page through delta via core.pager.
+
+# cdiff [--ext EXT] [LEFT RIGHT] — ad-hoc two-target compare (files or
+# directories); with no paths, a blank canvas: Neovim's own diff mode on two
+# empty EXT files (txt), updating live as you paste.
+cdiff() {
+  local ext=txt
+  if [ "$1" = --ext ]; then
+    ext=$2
+    shift 2
+  fi
+  if [ $# -eq 0 ]; then
+    local dir
+    dir=$(mktemp -d)
+    : > "$dir/left.$ext"
+    : > "$dir/right.$ext"
+    nvim -d "$dir/left.$ext" "$dir/right.$ext"
+    rm -rf "$dir"
+    return
+  fi
+  if [ $# -ne 2 ]; then
+    echo 'cdiff: provide two paths, or none (none = blank canvas).' >&2
+    return 1
+  fi
+  # --no-index exits 1 when the paths differ; that is not an error here.
+  git diff --no-index -- "$1" "$2"
+  [ $? -le 1 ]
+}
+
+# gdiff [REFS...] — review git changes: with no refs, everything not yet
+# committed (staged and unstaged) against HEAD; otherwise `git diff REFS`.
+gdiff() {
+  if [ $# -eq 0 ]; then
+    git diff HEAD
+  else
+    git diff "$@"
+  fi
+}
+
+gconf() { (cd ~ && nvim .gitconfig); }
+nvimconf() { (cd ~/.config/nvim && nvim); }

@@ -9,17 +9,8 @@ Import-Module posh-git
 Set-PSReadLineKeyHandler -Key UpArrow   -Function HistorySearchBackward
 Set-PSReadLineKeyHandler -Key DownArrow -Function HistorySearchForward
 
-# --- ripgrep config ---
-$env:RIPGREP_CONFIG_PATH = Join-Path $env:APPDATA 'ripgrep\config'
-if (-not (Test-Path $env:RIPGREP_CONFIG_PATH)) {
-    New-Item -ItemType Directory -Force -Path (Split-Path $env:RIPGREP_CONFIG_PATH) | Out-Null
-    @(
-        '--glob=!node_modules'
-        '--glob=!.git'
-        '--glob=!*.min.js'
-        '--smart-case'
-    ) | Set-Content -Path $env:RIPGREP_CONFIG_PATH -Encoding utf8
-}
+# --- ripgrep config (dotfiles/ripgrep/config) ---
+$env:RIPGREP_CONFIG_PATH = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\ripgrep\config'))
 
 # --- fzf integration ---
 Import-Module PSFzf

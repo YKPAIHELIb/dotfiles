@@ -1,0 +1,7 @@
+[user]
+	name = YKPAIHELIb
+	email = 11073387+YKPAIHELIb@users.noreply.github.com
+# Credentials are stored and looked up per repository URL, so a sign-in to
+# another account on the same host is never reused here.
+[credential]
+	useHttpPath = true
