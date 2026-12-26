@@ -110,7 +110,11 @@ if ($profileText -notmatch [regex]::Escape($profileLine)) {
 
 Write-Host ''
 if (-not $SkipInstall -and -not $hasMsvc) {
-    Write-Warning ("No Visual Studio C++ tools found, so these were skipped: $($needMsvc -join ', '). " +
-        'Install Visual Studio with the MSVC C++ x64 tools, then re-run this setup.')
+    # A Rust already on PATH works with its own toolchain; only report what is missing.
+    $skipped = $needMsvc | Where-Object { -not ($_ -eq 'Rustlang.Rustup' -and (Get-Command rustc -ErrorAction SilentlyContinue)) }
+    if ($skipped) {
+        Write-Warning ("No Visual Studio C++ tools found, so these were skipped: $($skipped -join ', '). " +
+            'Install Visual Studio with the MSVC C++ x64 tools, then re-run this setup.')
+    }
 }
 Write-Host 'Done. The manual steps are in README.md.'

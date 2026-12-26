@@ -23,8 +23,12 @@ if [ ! -d ~/.config/nvim ]; then
 fi
 
 # git: personal identity everywhere, then the shared settings. One GitHub
-# account here, so one stored sign-in per host serves every repo.
-cat > ~/.gitconfig <<EOF
+# account here, so one stored sign-in per host serves every repo. Written
+# only when ~/.gitconfig doesn't include the dotfiles yet; an existing one is
+# kept as ~/.gitconfig.bak.
+if ! grep -qF "$DOTFILES/git/gitconfig" ~/.gitconfig 2>/dev/null; then
+  [ -e ~/.gitconfig ] && mv ~/.gitconfig ~/.gitconfig.bak
+  cat > ~/.gitconfig <<EOF
 [include]
 	path = $DOTFILES/git/personal.gitconfig
 	path = $DOTFILES/git/gitconfig
@@ -32,13 +36,18 @@ cat > ~/.gitconfig <<EOF
 	helper = store
 	useHttpPath = false
 EOF
+fi
 
 # scripts sourced by bashrc: posh-git-sh prompt and git completion
 curl -fsSL https://raw.githubusercontent.com/lyze/posh-git-sh/master/git-prompt.sh -o ~/.git-prompt.sh
 curl -fsSL https://raw.githubusercontent.com/git/git/master/contrib/completion/git-completion.bash -o ~/.git-completion.bash
 
-# shell dotfiles
-ln -sf "$DOTFILES/bash/bashrc" ~/.bashrc
-ln -sf "$DOTFILES/bash/inputrc" ~/.inputrc
+# shell dotfiles; an existing file that isn't a link is kept as <name>.bak
+link() {
+  if [ -e "$2" ] && [ ! -L "$2" ]; then mv "$2" "$2.bak"; fi
+  ln -sf "$1" "$2"
+}
+link "$DOTFILES/bash/bashrc" ~/.bashrc
+link "$DOTFILES/bash/inputrc" ~/.inputrc
 
 echo "Termux setup completed! Restart Termux to load the new shell settings."
