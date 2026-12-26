@@ -108,6 +108,50 @@ if ($profileText -notmatch [regex]::Escape($profileLine)) {
     Write-Host "Added the dotfiles profile to $ProfilePath"
 }
 
+# Windows Terminal: Nerd Font when no font face is set, and Alt+Enter
+# (fullscreen by default) freed for Neovim unless something binds it already.
+# settings.json exists once Windows Terminal has been opened.
+$wtSettings = @(
+    (Join-Path $env:LOCALAPPDATA 'Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json')
+    (Join-Path $env:LOCALAPPDATA 'Microsoft\Windows Terminal\settings.json')
+) | Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $wtSettings) {
+    Write-Warning 'Windows Terminal settings not found: open Windows Terminal once, then re-run this setup.'
+} else {
+    $wt = Get-Content $wtSettings -Raw | ConvertFrom-Json
+    $changed = $false
+    function Get-OrAddObject($obj, $name) {
+        if (-not $obj.PSObject.Properties[$name]) {
+            $obj | Add-Member -NotePropertyName $name -NotePropertyValue ([pscustomobject]@{})
+        }
+        $obj.$name
+    }
+
+    $font = Get-OrAddObject (Get-OrAddObject (Get-OrAddObject $wt 'profiles') 'defaults') 'font'
+    if (-not $font.PSObject.Properties['face']) {
+        $font | Add-Member -NotePropertyName face -NotePropertyValue 'JetBrainsMono Nerd Font'
+        $changed = $true
+    }
+
+    $altEnter = @($wt.keybindings) + @($wt.actions) |
+        Where-Object { $_ -and $_.PSObject.Properties['keys'] -and (@($_.keys) -contains 'alt+enter') }
+    if (-not $altEnter) {
+        $unbind = [pscustomobject]@{ id = $null; keys = 'alt+enter' }
+        if ($wt.PSObject.Properties['keybindings']) {
+            $wt.keybindings = @($wt.keybindings | Where-Object { $_ }) + $unbind
+        } else {
+            $wt | Add-Member -NotePropertyName keybindings -NotePropertyValue @($unbind)
+        }
+        $changed = $true
+    }
+
+    if ($changed) {
+        $json = $wt | ConvertTo-Json -Depth 32
+        [IO.File]::WriteAllText($wtSettings, $json, (New-Object Text.UTF8Encoding $false))
+        Write-Host "Updated Windows Terminal settings: $wtSettings"
+    }
+}
+
 Write-Host ''
 if (-not $SkipInstall -and -not $hasMsvc) {
     # A Rust already on PATH works with its own toolchain; only report what is missing.

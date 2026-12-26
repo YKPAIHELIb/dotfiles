@@ -46,11 +46,15 @@ comes from `gh`, for GitHub repos only.
 
 ## Windows
 
-Prerequisite: Visual Studio (any edition, or its Build Tools) with the
-"MSVC ... C++ x64/x86 build tools" component, e.g. from the "Desktop
-development with C++" workload. Rust and tree-sitter-cli (which nvim-treesitter
-uses to build parsers) need a C compiler. Without it the setup skips those two
-and says so; re-run it after installing Visual Studio.
+Prerequisites:
+- Visual Studio (any edition, or its Build Tools) with the "MSVC ... C++
+  x64/x86 build tools" component, e.g. from the "Desktop development with C++"
+  workload. Rust and tree-sitter-cli (which nvim-treesitter uses to build
+  parsers) need a C compiler. Without it the setup skips those two and says
+  so; re-run it after installing Visual Studio.
+- Run everything below in a PowerShell opened from Windows Terminal. Windows
+  Terminal writes its `settings.json` on first start; the setup then sets the
+  font and frees Alt+Enter (fullscreen by default) for Neovim's code actions.
 
 1. Install git and clone this repo to `~\dotfiles`:
    ```
@@ -64,12 +68,7 @@ and says so; re-run it after installing Visual Studio.
    powershell -ExecutionPolicy Bypass -File $HOME\dotfiles\setup\windows.ps1
    ```
 3. Then by hand:
-   - [ ] Windows Terminal: Settings → Defaults → Appearance → Font face
-         `JetBrainsMono Nerd Font`.
    - [ ] Windows Terminal: make PowerShell 7 the default profile.
-   - [ ] Windows Terminal: free Alt+Enter (fullscreen by default) for Neovim's
-         code actions. In `settings.json`, add to `keybindings`:
-         `{ "id": null, "keys": "alt+enter" }`.
    - [ ] `~\.gitconfig`: set `[user]` (name, email) above the `[include]`.
    - [ ] `gh auth login`.
    - [ ] Rust: `rustup default stable`, then
